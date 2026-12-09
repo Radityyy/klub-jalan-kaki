@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+	<link rel="manifest" href="manifest.json">
+	<meta name="theme-color" content="#2563eb">
+	<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Klub Jalan Kaki — Manajemen</title>
+<style>
+  :root { --pri:#2563eb; --bg:#f8fafc; --card:#fff; --txt:#0f172a; --muted:#64748b; --err:#dc2626; --ok:#16a34a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); padding:16px; max-width:900px; margin:0 auto; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:8px; }
+  h1 { font-size:1.3rem; }
+  .role-toggle { display:flex; gap:4px; background:#e2e8f0; padding:4px; border-radius:8px; }
+  .role-toggle button { border:none; background:transparent; padding:6px 14px; border-radius:6px; font-weight:600; cursor:pointer; font-size:.85rem; }
+  .role-toggle button.active { background:var(--pri); color:#fff; }
+  .card { background:var(--card); border-radius:12px; padding:16px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .btn { background:var(--pri); color:#fff; border:none; padding:12px 20px; border-radius:8px; font-weight:600; cursor:pointer; font-size:.95rem; width:100%; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .btn-sec { background:#e2e8f0; color:var(--txt); }
+  input[type=file] { display:none; }
+  .label-file { display:block; text-align:center; padding:12px; border:2px dashed #cbd5e1; border-radius:8px; cursor:pointer; color:var(--muted); margin-bottom:12px; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  th, td { padding:8px 6px; text-align:left; border-bottom:1px solid #e2e8f0; }
+  th { background:#f1f5f9; font-weight:600; font-size:.8rem; }
+  td.num, th.num { text-align:right; }
+  .stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-top:8px; }
+  .stat { background:#eff6ff; padding:10px; border-radius:8px; }
+  .stat .v { font-size:1.1rem; font-weight:700; color:var(--pri); }
+  .stat .l { font-size:.7rem; color:var(--muted); text-transform:uppercase; }
+  .tab-bar { display:flex; gap:4px; margin-bottom:12px; overflow-x:auto; }
+  .tab-bar button { flex:1; min-width:100px; border:none; background:#e2e8f0; padding:8px; border-radius:6px; font-weight:600; cursor:pointer; font-size:.8rem; }
+  .tab-bar button.active { background:var(--pri); color:#fff; }
+  .screen { display:none; } .screen.active { display:block; }
+  .alert { padding:10px; border-radius:8px; font-size:.85rem; margin-bottom:8px; }
+  .alert-err { background:#fef2f2; color:var(--err); border:1px solid #fecaca; }
+  .alert-ok { background:#f0fdf4; color:var(--ok); border:1px solid #bbf7d0; }
+  .alert-warn { background:#fffbeb; color:#b45309; border:1px solid #fde68a; }
+  .device-select { margin-bottom:8px; }
+  .device-select select { width:100%; padding:8px; border-radius:6px; border:1px solid #cbd5e1; }
+  .muted { color:var(--muted); font-size:.8rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏃 Klub Jalan Kaki</h1>
+  <div class="role-toggle">
+    <button id="roleAdmin" class="active" onclick="setRole('admin')">Admin</button>
+    <button id="roleAnggota" onclick="setRole('anggota')">Anggota</button>
+  </div>
+</header>
+
+<div id="alertBox"></div>
+
+<!-- SCREEN 1: HOME / IMPORT -->
+<div id="screenHome" class="screen active">
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:8px;">Import Data Gadgetbridge</h2>
+    <p class="muted" style="margin-bottom:12px;">Format: <code>TIMESTAMP;DEVICE_ID;STEPS;DISTANCE_CM</code></p>
+    <input type="file" id="fileInput" accept=".csv" onchange="handleFile(event)">
+    <label for="fileInput" class="label-file">📁 Pilih file CSV ekspor Gadgetbridge</label>
+    <div id="importSummary"></div>
+  </div>
+
+  <div class="card" id="deviceMappingCard" style="display:none;">
+    <h2 style="font-size:1rem;margin-bottom:8px;">Pemetaan Anggota</h2>
+    <div id="deviceMappingList"></div>
+  </div>
+
+  <div class="tab-bar" id="tabBar" style="display:none;">
+    <button id="tabDaily" class="active" onclick="showTab('daily')">Catatan Harian</button>
+    <button id="tabWeekly" onclick="showTab('weekly')">Catatan Mingguan</button>
+  </div>
+
+  <div id="screenDaily" class="screen"></div>
+  <div id="screenWeekly" class="screen"></div>
+</div>
+
+<script>
+// ============ STATE ============
+const state = {
+  role: 'admin',
+  logs: [],           // [{ts, deviceId, steps, distanceCm, date, hour}]
+  memberNames: {},    // {1:'Ani', 4:'Budi', 5:'Cahyo'}
+  selectedDevice: null, // untuk mode anggota
+  dailyAgg: [],       // [{date, perDevice:{id:{steps,dist,activeMin}}, totalSteps, totalDist, activeMin}]
+  weeklyAgg: [],      // [{week, perDevice:{...}, totalSteps, totalDist}]
+  importSummary: null
+};
+
+const DEVICE_WATCH = { 1:'Redmi Watch S4', 4:'Redmi Watch 6 Active', 5:'Redmi Watch 6 Lite' };
+const DEVICE_DEFAULT = { 1:'Anggota 1', 4:'Anggota 4', 5:'Anggota 5' };
+
+// ============ UTIL ============
+function wibParts(epochSec) {
+  const d = new Date(epochSec * 1000);
+  // Convert to WIB (UTC+7)
+  const wib = new Date(d.getTime() + (7*60*60*1000) - (d.getTimezoneOffset()*60*1000) + (d.getTimezoneOffset()*60*1000));
+  // Simpler: use UTC components + 7
+  const utc = new Date(epochSec * 1000);
+  const wibMs = utc.getTime() + 7*3600*1000;
+  const w = new Date(wibMs);
+  const y = w.getUTCFullYear(), m = String(w.getUTCMonth()+1).padStart(2,'0'), day = String(w.getUTCDate()).padStart(2,'0');
+  return { date: `${y}-${m}-${day}`, hour: w.getUTCHours(), y, m: w.getUTCMonth()+1, day: w.getUTCDate(), dow: w.getUTCDay() };
+}
+
+function isoWeek(y, m, d) {
+  // ISO 8601 week number
+  const date = new Date(Date.UTC(y, m-1, d));
+  const dayNum = (date.getUTCDay() + 6) % 7; // Mon=0
+  date.setUTCDate(date.getUTCDate() - dayNum + 3); // Thursday of this week
+  const firstThu = new Date(Date.UTC(date.getUTCFullYear(), 0, 4));
+  const fDayNum = (firstThu.getUTCDay() + 6) % 7;
+  firstThu.setUTCDate(firstThu.getUTCDate() - fDayNum + 3);
+  const week = 1 + Math.round((date - firstThu) / (7*24*3600*1000));
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2,'0')}`;
+}
+
+function showAlert(msg, type) {
+  const box = document.getElementById('alertBox');
+  box.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+  setTimeout(() => { box.innerHTML = ''; }, 6000);
+}
+
+// ============ ROLE ============
+function setRole(r) {
+  state.role = r;
+  document.getElementById('roleAdmin').classList.toggle('active', r==='admin');
+  document.getElementById('roleAnggota').classList.toggle('active', r==='anggota');
+  if (state.logs.length) renderAll();
+}
+
+// ============ CSV IMPORT ============
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    showAlert('Format file tidak dikenali. Harus .csv', 'err'); return;
+  }
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      parseCSV(ev.target.result);
+    } catch (err) {
+      showAlert('Gagal parse CSV: ' + err.message, 'err');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error('File kosong atau hanya header');
+  const logs = [];
+  let skipped = 0;
+  const seenDevices = new Set();
+  for (let i = 1; i < lines.length; i++) { // skip header
+    const c = lines[i].split(';');
+    if (c.length < 4) { skipped++; continue; }
+    const ts = parseInt(c[0].trim());
+    const dev = parseInt(c[1].trim());
+    const st = parseInt(c[2].trim());
+    const dist = parseInt(c[3].trim());
+    if (isNaN(ts) || isNaN(dev) || isNaN(st) || isNaN(dist)) { skipped++; continue; }
+    const w = wibParts(ts);
+    logs.push({ ts, deviceId: dev, steps: st, distanceCm: dist, date: w.date, hour: w.hour, y:w.y, m:w.m, day:w.day });
+    seenDevices.add(dev);
+  }
+  if (!logs.length) throw new Error('Tidak ada baris valid');
+  state.logs = logs;
+  // Map devices
+  seenDevices.forEach(d => { if (!state.memberNames[d]) state.memberNames[d] = DEVICE_DEFAULT[d] || ('Anggota '+d); });
+  // Filter 05-19 WIB
+  const filtered = logs.filter(l => l.hour >= 5 && l.hour <= 18);
+  state.importSummary = {
+    totalRows: logs.length,
+    skipped,
+    devices: [...seenDevices].sort(),
+    activeMinutes: logs.filter(l => l.steps > 0).length,
+    totalSteps: logs.reduce((a,l)=>a+l.steps,0),
+    totalDistCm: logs.reduce((a,l)=>a+l.distanceCm,0),
+    windowRows: filtered.length,
+    windowSteps: filtered.reduce((a,l)=>a+l.steps,0),
+    windowDistCm: filtered.reduce((a,l)=>a+l.distanceCm,0)
+  };
+  renderImportSummary();
+  renderDeviceMapping();
+  computeAggregations();
+  renderAll();
+  showAlert(`Berhasil import ${logs.length.toLocaleString()} baris (${skipped} baris di-skip)`, 'ok');
+}
+
+function renderImportSummary() {
+  const s = state.importSummary;
+  if (!s) return;
+  const el = document.getElementById('importSummary');
+  el.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat"><div class="v">${s.totalRows.toLocaleString()}</div><div class="l">Baris terbaca</div></div>
+      <div class="stat"><div class="v">${s.activeMinutes.toLocaleString()}</div><div class="l">Menit aktif</div></div>
+      <div class="stat"><div class="v">${s.totalSteps.toLocaleString()}</div><div class="l">Total langkah</div></div>
+      <div class="stat"><div class="v">${(s.totalDistCm/100000).toFixed(2)} km</div><div class="l">Total jarak</div></div>
+    </div>
+    ${s.skipped>0 ? `<div class="alert alert-warn" style="margin-top:8px;">${s.skipped} baris rusak di-skip</div>`:''}
+    <p class="muted" style="margin-top:8px;">Device terdeteksi: ${s.devices.join(', ')}</p>
+  `;
+}
+
+function renderDeviceMapping() {
+  const card = document.getElementById('deviceMappingCard');
+  const list = document.getElementById('deviceMappingList');
+  const s = state.importSummary;
+  if (!s || !s.devices.length) { card.style.display='none'; return; }
+  card.style.display = 'block';
+  list.innerHTML = s.devices.map(d => `
+    <div class="device-select">
+      <label class="muted">DEVICE_ID ${d} — ${DEVICE_WATCH[d]||'Unknown'}</label>
+      <input type="text" value="${state.memberNames[d]||''}" onchange="state.memberNames[${d}]=this.value; renderAll();" style="width:100%;padding:8px;border-radius:6px;border:1px solid #cbd5e1;" ${state.role==='anggota'?'disabled':''}>
+    </div>
+  `).join('') + (state.role==='anggota' ? `
+    <div class="device-select">
+      <label class="muted">Pilih device Anda (mode anggota):</label>
+      <select onchange="state.selectedDevice=parseInt(this.value); renderAll();">
+        <option value="">-- pilih --</option>
+        ${s.devices.map(d=>`<option value="${d}" ${state.selectedDevice==d?'selected':''}>${DEVICE_WATCH[d]||'Device '+d} (${state.memberNames[d]})</option>`).join('')}
+      </select>
+    </div>` : '');
+}
+
+// ============ AGGREGATION ============
+function computeAggregations() {
+  const filtered = state.logs.filter(l => l.hour >= 5 && l.hour <= 18);
+  // Daily
+  const byDate = {};
+  filtered.forEach(l => {
+    if (!byDate[l.date]) byDate[l.date] = { date: l.date, perDevice: {}, totalSteps: 0, totalDistCm: 0, activeMin: 0 };
+    const d = byDate[l.date];
+    if (!d.perDevice[l.deviceId]) d.perDevice[l.deviceId] = { steps:0, distCm:0, activeMin:0 };
+    const pd = d.perDevice[l.deviceId];
+    pd.steps += l.steps; pd.distCm += l.distanceCm;
+    if (l.steps > 0) { pd.activeMin++; d.activeMin++; }
+    d.totalSteps += l.steps; d.totalDistCm += l.distanceCm;
+  });
+  state.dailyAgg = Object.values(byDate).sort((a,b)=>a.date.localeCompare(b.date));
+  // Weekly
+  const byWeek = {};
+  filtered.forEach(l => {
+    const wk = isoWeek(l.y, l.m, l.day);
+    if (!byWeek[wk]) byWeek[wk] = { week: wk, perDevice: {}, totalSteps: 0, totalDistCm: 0 };
+    const w = byWeek[wk];
+    if (!w.perDevice[l.deviceId]) w.perDevice[l.deviceId] = { steps:0, distCm:0 };
+    w.perDevice[l.deviceId].steps += l.steps;
+    w.perDevice[l.deviceId].distCm += l.distanceCm;
+    w.totalSteps += l.steps; w.totalDistCm += l.distanceCm;
+  });
+  state.weeklyAgg = Object.values(byWeek).sort((a,b)=>a.week.localeCompare(b.week));
+}
+
+// ============ RENDER ============
+function renderAll() {
+  document.getElementById('tabBar').style.display = state.dailyAgg.length ? 'flex' : 'none';
+  if (!state.dailyAgg.length) return;
+  renderDaily();
+  renderWeekly();
+  renderDeviceMapping();
+}
+
+function deviceLabel(id) {
+  return `${state.memberNames[id]||DEVICE_DEFAULT[id]||('D'+id)} (${DEVICE_WATCH[id]||'?'})`;
+}
+
+function visibleDevices() {
+  if (state.role === 'anggota' && state.selectedDevice) return [state.selectedDevice];
+  return state.importSummary.devices;
+}
+
+function renderDaily() {
+  const el = document.getElementById('screenDaily');
+  const devs = visibleDevices();
+  if (!devs.length) { el.innerHTML = '<div class="card"><p class="muted">Pilih device terlebih dahulu (mode anggota).</p></div>'; return; }
+  let html = '<div class="card"><h2 style="font-size:1rem;margin-bottom:8px;">📅 Catatan Harian (05.00–19.00 WIB)</h2>';
+  html += '<div style="overflow-x:auto;"><table><thead><tr><th>Tanggal</th>';
+  devs.forEach(d => html += `<th class="num">${state.memberNames[d]||('D'+d)}<br><span class="muted" style="font-weight:400;font-size:.7rem;">langkah / km</span></th>`);
+  html += '<th class="num">Total Klub<br><span class="muted" style="font-weight:400;font-size:.7rem;">langkah / km</span></th></tr></thead><tbody>';
+  state.dailyAgg.forEach(row => {
+    html += `<tr><td>${row.date}</td>`;
+    devs.forEach(d => {
+      const p = row.perDevice[d] || {steps:0,distCm:0};
+      html += `<td class="num">${p.steps.toLocaleString()} / ${(p.distCm/100000).toFixed(2)}</td>`;
+    });
+    html += `<td class="num"><b>${row.totalSteps.toLocaleString()} / ${(row.totalDistCm/100000).toFixed(2)}</b></td></tr>`;
+  });
+  html += '</tbody></table></div></div>';
+  el.innerHTML = html;
+}
+
+function renderWeekly() {
+  const el = document.getElementById('screenWeekly');
+  const devs = visibleDevices();
+  if (!devs.length) { el.innerHTML = '<div class="card"><p class="muted">Pilih device terlebih dahulu.</p></div>'; return; }
+  let html = '<div class="card"><h2 style="font-size:1rem;margin-bottom:8px;">📆 Catatan Mingguan (ISO Week)</h2>';
+  html += '<div style="overflow-x:auto;"><table><thead><tr><th>Pekan</th>';
+  devs.forEach(d => html += `<th class="num">${state.memberNames[d]||('D'+d)}</th>`);
+  html += '<th class="num">Total Klub</th></tr></thead><tbody>';
+  state.weeklyAgg.forEach(row => {
+    html += `<tr><td>${row.week}</td>`;
+    devs.forEach(d => {
+      const p = row.perDevice[d] || {steps:0,distCm:0};
+      html += `<td class="num">${p.steps.toLocaleString()} / ${(p.distCm/100000).toFixed(2)}</td>`;
+    });
+    html += `<td class="num"><b>${row.totalSteps.toLocaleString()} / ${(row.totalDistCm/100000).toFixed(2)}</b></td></tr>`;
+  });
+  html += '</tbody></table></div></div>';
+  el.innerHTML = html;
+}
+
+function showTab(name) {
+  document.getElementById('tabDaily').classList.toggle('active', name==='daily');
+  document.getElementById('tabWeekly').classList.toggle('active', name==='weekly');
+  document.getElementById('screenDaily').classList.toggle('active', name==='daily');
+  document.getElementById('screenWeekly').classList.toggle('active', name==='weekly');
+}
+</script>
+</body>
+</html>
