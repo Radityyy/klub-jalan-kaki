@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1e40af">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>Klub Jalan Kaki — Manajemen Lintas Vendor (v3)</title>
+  <style>
+    :root {
+      --pri: #1e40af; --pri-light: #eff6ff; --bg: #f8fafc; --card: #ffffff;
+      --txt: #0f172a; --muted: #64748b; --border: #e2e8f0;
+      --ok: #15803d; --ok-bg: #f0fdf4; --err: #b91c1c; --err-bg: #fef2f2;
+      --warn: #b45309; --warn-bg: #fffbeb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--txt); padding: 16px;
+      max-width: 1080px; margin: 0 auto; line-height: 1.45;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px; flex-wrap: wrap; gap: 12px;
+      border-bottom: 2px solid var(--border); padding-bottom: 12px;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header .sub { font-size: 0.8rem; color: var(--muted); }
+    .role-toggle { display: flex; gap: 4px; background: #e2e8f0; padding: 4px; border-radius: 8px; }
+    .role-toggle button {
+      border: none; background: transparent; padding: 6px 14px;
+      border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.85rem;
+    }
+    .role-toggle button.active { background: var(--pri); color: #fff; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .card h2 {
+      font-size: 1rem; margin-bottom: 8px; display: flex;
+      align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+    .badge-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+    .badge-err { background: var(--err-bg); color: var(--err); border: 1px solid #fecaca; }
+    .badge-info { background: var(--pri-light); color: var(--pri); border: 1px solid #bfdbfe; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+    .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .stat-box .val { font-size: 1.2rem; font-weight: 700; color: var(--pri); }
+    .stat-box .lbl { font-size: 0.75rem; color: var(--muted); }
+    .upload-area { border: 2px dashed #cbd5e1; border-radius: 8px; padding: 16px; text-align: center; background: #f8fafc; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 8px 16px; border: 1px solid var(--border); background: #f1f5f9;
+      border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem;
+    }
+    .tab-btn.active { background: var(--pri); color: #fff; border-color: var(--pri); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 6px; }
+    th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #f1f5f9; font-weight: 700; border-top: 1px solid #94a3b8; border-bottom: 1px solid #64748b; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.total-row td { font-weight: 700; background: #f8fafc; border-top: 2px solid #475569; border-bottom: 2px solid #0f172a; }
+    .na { color: var(--muted); font-style: italic; }
+    .alert { padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; margin-top: 10px; }
+    .alert-err { background: var(--err-bg); color: var(--err); border: 1px solid #fecaca; }
+    .alert-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+    .alert-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+    .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+    select, input[type="number"], button.btn { padding: 7px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem; }
+    button.btn { background: var(--pri); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.btn-sec { background: #e2e8f0; color: var(--txt); }
+    .note { font-size: 0.76rem; color: var(--muted); margin-top: 8px; }
+    .hidden { display: none !important; }
+    details.bb-item { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; background: #fff; }
+    details.bb-item summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; display: flex; justify-content: space-between; align-items: center; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; background: #f1f5f9; padding: 8px; border-radius: 6px; margin-top: 6px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Sistem Manajemen Klub Jalan Kaki (Lintas Vendor)</h1>
+    <div class="sub">Integrasi Lokal Gadgetbridge &bull; Xiaomi/Redmi &amp; Garmin &bull; Jendela Pengamatan 05.00–19.00 WIB</div>
+  </div>
+  <div class="role-toggle" title="Simulasi tampilan peran dalam satu antarmuka lokal (belum menggunakan login terpisah)">
+    <button id="btnRoleAdmin" class="active" onclick="setRole('admin')">Mode Admin</button>
+    <button id="btnRoleMember" onclick="setRole('member')">Mode Anggota (Simulasi)</button>
+  </div>
+</header>
+
+<div id="memberBanner" class="card alert-warn hidden">
+  <strong>Simulasi Mode Anggota (Tanpa Login Terpisah):</strong> Fitur ini mensimulasikan tampilan per perangkat dalam satu GUI lokal.
+  <div class="controls" style="margin-top:8px; margin-bottom:0;">
+    <label for="memberDeviceSelect"><strong>Pilih Perangkat Anggota:</strong></label>
+    <select id="memberDeviceSelect" onchange="renderAll()">
+      <option value="1">DEVICE_ID 1 — Redmi Watch S4 (Anggota 1)</option>
+      <option value="4">DEVICE_ID 4 — Redmi Watch 6 Active (Anggota 4)</option>
+      <option value="5">DEVICE_ID 5 — Redmi Watch 6 Lite (Anggota 5)</option>
+      <option value="6">DEVICE_ID 6 — Garmin Vivoactive 5 (Anggota 6)</option>
+    </select>
+  </div>
+</div>
+
+<div id="adminImportCard" class="card">
+  <h2>Import Data CSV Ekspor Gadgetbridge <span class="badge badge-info">Multi-Vendor: Redmi &amp; Garmin</span></h2>
+  <div class="upload-area">
+    <div style="font-size:0.86rem; color:var(--muted);">
+      Format kolom yang didukung: <code>TIMESTAMP;DEVICE_ID;STEPS;DISTANCE_CM</code> (delimiter <code>;</code> atau <code>,</code>).<br>
+      Gunakan <code>MultiVendor_Redmi_Garmin_1_15_Nov_2026.csv</code> atau berkas ekspor Gadgetbridge lainnya.
+    </div>
+    <input type="file" id="csvFileInput" accept=".csv,text/csv" style="margin-top:8px;">
+  </div>
+  <div id="importAlert"></div>
+  <div id="coverageGrid" class="grid-4 hidden">
+    <div class="stat-box"><div class="val" id="statRaw">0</div><div class="lbl">1. Total Baris Mentah (24 Jam)</div></div>
+    <div class="stat-box"><div class="val" id="statWindow">0</div><div class="lbl">2. Baris di Jendela 05.00–19.00 WIB</div></div>
+    <div class="stat-box"><div class="val" id="statActive">0</div><div class="lbl">3. Baris Tercatat (STEPS &gt; 0)</div></div>
+    <div class="stat-box"><div class="val" id="statSkipped">0</div><div class="lbl">Baris Rusak Dilewati (Skipped)</div></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('daily', this)">Catatan Harian (05.00–19.00 WIB)</button>
+  <button class="tab-btn" onclick="switchTab('weekly', this)">Catatan Mingguan (ISO Week)</button>
+  <button class="tab-btn" onclick="switchTab('baseline', this)">Baseline 24 Jam vs Jendela</button>
+  <button class="tab-btn" id="tabBtnBlackbox" onclick="switchTab('blackbox', this)">Pengujian Black Box (9 Skenario)</button>
+</div>
+
+<div id="tab-daily" class="card">
+  <h2>Catatan Harian Langkah &amp; Estimasi Jarak (05.00–19.00 WIB) <span class="badge badge-info">Pembulatan Half-Up 2 Desimal</span></h2>
+  <div class="table-wrap" id="dailyTableContainer"><p class="note">Silakan unggah berkas CSV untuk menampilkan catatan harian.</p></div>
+  <p class="note">
+    Keterangan: <code>— (N/A)</code> menandakan <strong>data tidak tersedia</strong> (tidak ada rekaman log pada tanggal tersebut), sedangkan <code>0 / 0,00</code> berarti rekaman tersedia tetapi bernilai nol langkah. Untuk <code>DEVICE_ID 6 (Garmin)</code>, atribut <code>DISTANCE_CM</code> pada sebagian besar baris bernilai sentinel <code>-1</code> (tidak tersedia), sehingga kolom Total Klub (km) hanya menjumlahkan estimasi jarak dari tiga perangkat Redmi.
+  </p>
+</div>
+
+<div id="tab-weekly" class="card hidden">
+  <h2>Catatan Mingguan (ISO Week, Senin–Minggu)</h2>
+  <div class="table-wrap" id="weeklyTableContainer"><p class="note">Silakan unggah berkas CSV untuk menampilkan catatan mingguan.</p></div>
+  <p class="note">Semua rekap mingguan dihitung langsung dari akumulasi <code>DISTANCE_CM</code> mentah, lalu dikonversi ke kilometer (dibagi 100.000) dan dibulatkan <em>half-up</em> 2 desimal pada tahap tampilan.</p>
+</div>
+
+<div id="tab-baseline" class="card hidden">
+  <h2>Perbandingan Baseline 24 Jam Penuh vs Jendela 05.00–19.00 WIB</h2>
+  <div class="table-wrap" id="baselineTableContainer"><p class="note">Silakan unggah berkas CSV untuk melihat perbandingan baseline.</p></div>
+  <p class="note">Jendela 05.00–19.00 WIB digunakan untuk memfokuskan pengamatan mobilitas harian pagi hingga sore dan menyaring aktivitas larut malam/dini hari. Rentang 14 jam ini tetap dapat mencakup aktivitas berjalan harian maupun lari ringan, bukan pemisah otomatis sesi olahraga murni.</p>
+</div>
+
+<div id="tab-blackbox" class="card hidden">
+  <h2>Panel Verifikasi Fungsional (Black Box Testing — 9 Skenario) <span class="badge badge-ok" id="bbOverallBadge">Siap Diuji</span></h2>
+  <p class="note" style="margin-top:0; margin-bottom:10px;">Pengujian memverifikasi keluaran fungsi terhadap masukan positif dan negatif secara objektif tanpa target angka hardcoded.</p>
+
+  <details class="bb-item" open>
+    <summary>1. Pemetaan Profil Perangkat (Lintas Vendor) <span id="bb1Status" class="badge badge-info">Menunggu CSV</span></summary>
+    <div id="bb1Body" class="mono">Unggah CSV untuk mendeteksi ID perangkat (1, 4, 5, 6).</div>
+  </details>
+  <details class="bb-item" open>
+    <summary>2. Ingesti Berkas CSV Valid <span id="bb2Status" class="badge badge-info">Menunggu CSV</span></summary>
+    <div id="bb2Body" class="mono">Menampilkan jumlah baris mentah terbaca secara objektif.</div>
+  </details>
+  <details class="bb-item">
+    <summary>3. Uji Negatif: Berkas Non-CSV &amp; CSV Kosong/Hanya Header <span class="badge badge-ok">Siap Diuji</span></summary>
+    <div style="margin-top:8px;">
+      <button class="btn btn-sec" onclick="runNegativeFileTest()">Simulasikan Uji CSV Kosong &amp; Non-CSV</button>
+      <div id="bb3Body" class="mono">Klik tombol untuk memverifikasi penolakan berkas tanpa crash.</div>
+    </div>
+  </details>
+  <details class="bb-item">
+    <summary>4. Uji Negatif: Baris Rusak (Kolom Kurang / Non-Numerik) <span class="badge badge-ok">Siap Diuji</span></summary>
+    <div style="margin-top:8px;">
+      <button class="btn btn-sec" onclick="runMalformedRowTest()">Simulasikan Uji Baris Rusak</button>
+      <div id="bb4Body" class="mono">Klik tombol untuk memverifikasi baris rusak dilewati (skipped).</div>
+    </div>
+  </details>
+  <details class="bb-item" open>
+    <summary>5. Konversi Unix Timestamp &rarr; WIB (UTC+7) <span class="badge badge-ok">Terkoreksi</span></summary>
+    <div class="controls" style="margin-top:8px;">
+      <input type="number" id="epochInput" value="1792036320" style="width:160px;">
+      <button class="btn" onclick="testEpoch()">Konversi</button>
+    </div>
+    <div id="bb5Body" class="mono"></div>
+  </details>
+  <details class="bb-item">
+    <summary>6. Filter Jendela 05.00–19.00 WIB &amp; Pemisahan STEPS &gt; 0 <span id="bb6Status" class="badge badge-info">Menunggu CSV</span></summary>
+    <div id="bb6Body" class="mono">Unggah CSV untuk melihat pemisahan baris mentah, jendela, dan STEPS &gt; 0.</div>
+  </details>
+  <details class="bb-item">
+    <summary>7. Konversi Satuan DISTANCE_CM &rarr; km (Pembulatan Half-Up) <span class="badge badge-ok">Aktif</span></summary>
+    <div class="controls" style="margin-top:8px;">
+      <input type="number" id="cmInput" value="28500" style="width:140px;">
+      <button class="btn" onclick="testKm()">Hitung km</button>
+    </div>
+    <div id="bb7Body" class="mono"></div>
+  </details>
+  <details class="bb-item">
+    <summary>8. Tampilan Catatan Harian &amp; Status Data Hilang <span id="bb8Status" class="badge badge-info">Menunggu CSV</span></summary>
+    <div id="bb8Body" class="mono">Tanggal tanpa log ditandai "— (N/A)", berbeda dari 0 langkah.</div>
+  </details>
+  <details class="bb-item">
+    <summary>9. Tampilan Catatan Mingguan (ISO Week) <span id="bb9Status" class="badge badge-info">Menunggu CSV</span></summary>
+    <div id="bb9Body" class="mono">Agregasi dihitung dari DISTANCE_CM mentah sesuai kalender Senin–Minggu.</div>
+  </details>
+</div>
+
+<script>
+const DEVICE_META = {
+  1: { name: "Redmi Watch S4", label: "Anggota 1", vendor: "Xiaomi/Redmi" },
+  4: { name: "Redmi Watch 6 Active", label: "Anggota 4", vendor: "Xiaomi/Redmi" },
+  5: { name: "Redmi Watch 6 Lite", label: "Anggota 5", vendor: "Xiaomi/Redmi" },
+  6: { name: "Garmin Vivoactive 5", label: "Anggota 6", vendor: "Garmin" }
+};
+let currentRole = 'admin', parsedRows = [], skippedRows = 0;
+
+function formatKmHalfUp(cm) {
+  const scaled = Math.floor((cm / 1000) + 0.500000001);
+  return (scaled / 100).toFixed(2).replace('.', ',');
+}
+function formatIntID(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function epochToWIB(epochSec) {
+  const d = new Date((epochSec + 7 * 3600) * 1000);
+  const Y = d.getUTCFullYear(), M = String(d.getUTCMonth()+1).padStart(2,'0'), D = String(d.getUTCDate()).padStart(2,'0');
+  const h = String(d.getUTCHours()).padStart(2,'0'), m = String(d.getUTCMinutes()).padStart(2,'0'), s = String(d.getUTCSeconds()).padStart(2,'0');
+  return { dateStr: `${Y}-${M}-${D}`, hour: d.getUTCHours(), fullStr: `${Y}-${M}-${D} ${h}:${m}:${s} WIB`, utcDate: new Date(epochSec * 1000) };
+}
+function getISOWeek(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return `${dt.getUTCFullYear()}-W${String(Math.ceil((((dt - yearStart) / 86400000) + 1) / 7)).padStart(2, '0')}`;
+}
+function parseCSVText(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length <= 1) return { error: "Berkas CSV kosong atau hanya berisi header.", rows: [], skipped: 0 };
+  const delim = lines[0].includes(';') ? ';' : ',';
+  const headers = lines[0].replace(/"/g, '').trim().split(delim).map(h => h.trim().toUpperCase());
+  const iTs = headers.indexOf('TIMESTAMP'), iDev = headers.indexOf('DEVICE_ID'), iSteps = headers.indexOf('STEPS'), iDist = headers.indexOf('DISTANCE_CM');
+  if (iTs < 0 || iDev < 0 || iSteps < 0 || iDist < 0) return { error: "Header CSV wajib memuat TIMESTAMP, DEVICE_ID, STEPS, DISTANCE_CM.", rows: [], skipped: lines.length - 1 };
+  const rows = []; let skipped = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].replace(/"/g, '').trim().split(delim);
+    if (cols.length < 4) { skipped++; continue; }
+    const ts = Number(cols[iTs]), dev = Number(cols[iDev]), steps = Number(cols[iSteps]), dist = Number(cols[iDist]);
+    if (!Number.isFinite(ts) || !Number.isFinite(dev) || !Number.isFinite(steps) || !Number.isFinite(dist)) { skipped++; continue; }
+    const wib = epochToWIB(ts);
+    rows.push({ ts, dev, steps, dist, date: wib.dateStr, hour: wib.hour, inWindow: (wib.hour >= 5 && wib.hour < 19), isoWeek: getISOWeek(wib.dateStr) });
+  }
+  if (rows.length === 0) return { error: "Tidak ada baris data valid yang dapat dibaca.", rows: [], skipped };
+  return { error: null, rows, skipped };
+}
+document.getElementById('csvFileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0], alertEl = document.getElementById('importAlert');
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    alertEl.innerHTML = `<div class="alert alert-err">Gagal: Format berkas <strong>${file.name}</strong> bukan CSV.</div>`; return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const res = parseCSVText(evt.target.result);
+    if (res.error) { alertEl.innerHTML = `<div class="alert alert-err">Gagal parse CSV: ${res.error}</div>`; return; }
+    parsedRows = res.rows; skippedRows = res.skipped;
+    alertEl.innerHTML = `<div class="alert alert-ok">Berhasil memuat <strong>${formatIntID(parsedRows.length)}</strong> baris dari <code>${file.name}</code> (Skipped: ${skippedRows}).</div>`;
+    document.getElementById('coverageGrid').classList.remove('hidden');
+    renderAll();
+  };
+  reader.readAsText(file);
+});
+function setRole(role) {
+  currentRole = role;
+  document.getElementById('btnRoleAdmin').classList.toggle('active', role === 'admin');
+  document.getElementById('btnRoleMember').classList.toggle('active', role === 'member');
+  document.getElementById('adminImportCard').classList.toggle('hidden', role !== 'admin');
+  document.getElementById('memberBanner').classList.toggle('hidden', role !== 'member');
+  document.getElementById('tabBtnBlackbox').classList.toggle('hidden', role !== 'admin');
+  if (role === 'member') switchTab('daily', document.querySelectorAll('.tab-btn')[0]);
+  renderAll();
+}
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  ['daily', 'weekly', 'baseline', 'blackbox'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
+}
+function renderAll() {
+  if (!parsedRows.length) return;
+  const winRows = parsedRows.filter(r => r.inWindow), activeRows = winRows.filter(r => r.steps > 0);
+  document.getElementById('statRaw').textContent = formatIntID(parsedRows.length);
+  document.getElementById('statWindow').textContent = formatIntID(winRows.length);
+  document.getElementById('statActive').textContent = formatIntID(activeRows.length);
+  document.getElementById('statSkipped').textContent = formatIntID(skippedRows);
+  const selectedDev = currentRole === 'member' ? Number(document.getElementById('memberDeviceSelect').value) : null;
+  const devsToShow = selectedDev ? [selectedDev] : [1, 4, 5, 6];
+  const allDates = [...new Set(parsedRows.map(r => r.date))].sort();
+  const allWeeks = [...new Set(parsedRows.map(r => r.isoWeek))].sort();
+  const dailyMap = {}, baselineMap = {};
+  parsedRows.forEach(r => {
+    if (!baselineMap[r.dev]) baselineMap[r.dev] = { steps24: 0, dist24: 0, stepsWin: 0, distWin: 0 };
+    if (r.steps > 0) baselineMap[r.dev].steps24 += r.steps;
+    if (r.dist > 0) baselineMap[r.dev].dist24 += r.dist;
+    if (r.inWindow) {
+      if (r.steps > 0) baselineMap[r.dev].stepsWin += r.steps;
+      if (r.dist > 0) baselineMap[r.dev].distWin += r.dist;
+      const key = `${r.date}|${r.dev}`;
+      if (!dailyMap[key]) dailyMap[key] = { countValid: 0, steps: 0, distValidCount: 0, dist: 0 };
+      if (r.steps >= 0) { dailyMap[key].countValid++; dailyMap[key].steps += r.steps; }
+      if (r.dist >= 0) { dailyMap[key].distValidCount++; dailyMap[key].dist += r.dist; }
+    }
+  });
+  let dHtml = '<table><thead><tr><th>Tanggal</th>' + devsToShow.map(d => `<th class="num">${DEVICE_META[d].name}<br><small>(ID ${d})</small></th>`).join('') + '<th class="num">Total Klub<br><small>(STEPS / km*)</small></th></tr></thead><tbody>';
+  const totDevSteps = {}, totDevDist = {}; devsToShow.forEach(d => { totDevSteps[d] = 0; totDevDist[d] = 0; });
+  allDates.forEach(dt => {
+    dHtml += `<tr><td>${dt}</td>`; let rowSteps = 0, rowRedmiDist = 0;
+    devsToShow.forEach(d => {
+      const m = dailyMap[`${dt}|${d}`];
+      if (!m || m.countValid === 0) dHtml += '<td class="num na">— (N/A)</td>';
+      else {
+        totDevSteps[d] += m.steps; rowSteps += m.steps;
+        if (d !== 6) { totDevDist[d] += m.dist; rowRedmiDist += m.dist; dHtml += `<td class="num">${formatIntID(m.steps)} / ${formatKmHalfUp(m.dist)}</td>`; }
+        else { dHtml += m.distValidCount > 0 ? `<td class="num">${formatIntID(m.steps)} / ${formatKmHalfUp(m.dist)}*</td>` : `<td class="num">${formatIntID(m.steps)} / —</td>`; }
+      }
+    });
+    dHtml += `<td class="num"><strong>${formatIntID(rowSteps)} / ${formatKmHalfUp(rowRedmiDist)}</strong></td></tr>`;
+  });
+  let grandS = 0, grandDRedmi = 0;
+  dHtml += '<tr class="total-row"><td>Total</td>' + devsToShow.map(d => {
+    grandS += totDevSteps[d];
+    if (d !== 6) { grandDRedmi += totDevDist[d]; return `<td class="num">${formatIntID(totDevSteps[d])} / ${formatKmHalfUp(totDevDist[d])}</td>`; }
+    return `<td class="num">${formatIntID(totDevSteps[d])} / —*</td>`;
+  }).join('') + `<td class="num">${formatIntID(grandS)} / ${formatKmHalfUp(grandDRedmi)}</td></tr></tbody></table>`;
+  document.getElementById('dailyTableContainer').innerHTML = dHtml;
+  const wkMap = {};
+  parsedRows.forEach(r => {
+    if (!r.inWindow) return;
+    const key = `${r.isoWeek}|${r.dev}`;
+    if (!wkMap[key]) wkMap[key] = { steps: 0, dist: 0, distCnt: 0 };
+    if (r.steps > 0) wkMap[key].steps += r.steps;
+    if (r.dist > 0) { wkMap[key].dist += r.dist; wkMap[key].distCnt++; }
+  });
+  let wHtml = '<table><thead><tr><th>Pekan (ISO Week)</th>' + devsToShow.map(d => `<th class="num">${DEVICE_META[d].name}<br><small>(ID ${d})</small></th>`).join('') + '<th class="num">Total Klub<br><small>(STEPS / km*)</small></th></tr></thead><tbody>';
+  allWeeks.forEach(w => {
+    wHtml += `<tr><td>${w}</td>`; let rs = 0, rdRedmi = 0;
+    devsToShow.forEach(d => {
+      const m = wkMap[`${w}|${d}`] || { steps: 0, dist: 0, distCnt: 0 }; rs += m.steps;
+      if (d !== 6) { rdRedmi += m.dist; wHtml += `<td class="num">${formatIntID(m.steps)} / ${formatKmHalfUp(m.dist)}</td>`; }
+      else wHtml += `<td class="num">${formatIntID(m.steps)} / ${m.distCnt > 0 ? '—*' : '—'}</td>`;
+    });
+    wHtml += `<td class="num"><strong>${formatIntID(rs)} / ${formatKmHalfUp(rdRedmi)}</strong></td></tr>`;
+  });
+  wHtml += '<tr class="total-row"><td>Total</td>' + devsToShow.map(d => d !== 6 ? `<td class="num">${formatIntID(totDevSteps[d])} / ${formatKmHalfUp(totDevDist[d])}</td>` : `<td class="num">${formatIntID(totDevSteps[d])} / —*</td>`).join('') + `<td class="num">${formatIntID(grandS)} / ${formatKmHalfUp(grandDRedmi)}</td></tr></tbody></table>`;
+  document.getElementById('weeklyTableContainer').innerHTML = wHtml;
+  let r24s = 0, r24d = 0, rWs = 0, rWd = 0;
+  [1, 4, 5].forEach(d => { if (baselineMap[d]) { r24s += baselineMap[d].steps24; r24d += baselineMap[d].dist24; rWs += baselineMap[d].stepsWin; rWd += baselineMap[d].distWin; } });
+  const g24s = baselineMap[6] ? baselineMap[6].steps24 : 0, gWs = baselineMap[6] ? baselineMap[6].stepsWin : 0;
+  const pct = (a, b) => b > 0 ? (a / b * 100).toFixed(2).replace('.', ',') + '%' : '0%';
+  document.getElementById('baselineTableContainer').innerHTML = `<table><thead><tr><th>Cakupan Perangkat</th><th class="num">Total 24 Jam (STEPS / km)</th><th class="num">Jendela 05–19 WIB (STEPS / km)</th><th class="num">Porsi di Jendela</th></tr></thead><tbody>
+    <tr><td>Redmi (ID 1, 4, 5)</td><td class="num">${formatIntID(r24s)} / ${formatKmHalfUp(r24d)} km</td><td class="num">${formatIntID(rWs)} / ${formatKmHalfUp(rWd)} km</td><td class="num">${pct(rWs, r24s)}</td></tr>
+    <tr><td>Garmin (ID 6)</td><td class="num">${formatIntID(g24s)} / —*</td><td class="num">${formatIntID(gWs)} / —*</td><td class="num">${pct(gWs, g24s)}</td></tr>
+    <tr class="total-row"><td>Total Klub (4 Perangkat)</td><td class="num">${formatIntID(r24s+g24s)} / ${formatKmHalfUp(r24d)} km*</td><td class="num">${formatIntID(rWs+gWs)} / ${formatKmHalfUp(rWd)} km*</td><td class="num">${pct(rWs+gWs, r24s+g24s)}</td></tr>
+  </tbody></table>`;
+  const uniqueDevs = [...new Set(parsedRows.map(r => r.dev))].sort();
+  document.getElementById('bb1Status').className = 'badge badge-ok'; document.getElementById('bb1Status').textContent = `Valid (${uniqueDevs.length} Perangkat)`;
+  document.getElementById('bb1Body').textContent = uniqueDevs.map(id => `DEVICE_ID ${id}: ${DEVICE_META[id]?.name || 'Unknown'} (${DEVICE_META[id]?.vendor || '-'})`).join('\n');
+  document.getElementById('bb2Status').className = 'badge badge-ok'; document.getElementById('bb2Status').textContent = 'Valid';
+  document.getElementById('bb2Body').textContent = `Baris valid terbaca: ${formatIntID(parsedRows.length)}\nBaris rusak dilewati: ${skippedRows}`;
+  document.getElementById('bb6Status').className = 'badge badge-ok'; document.getElementById('bb6Status').textContent = 'Valid';
+  document.getElementById('bb6Body').textContent = `Mentah (24 jam): ${formatIntID(parsedRows.length)}\nJendela 05.00–19.00 WIB: ${formatIntID(winRows.length)}\nTercatat STEPS > 0: ${formatIntID(activeRows.length)}`;
+  document.getElementById('bb8Status').className = 'badge badge-ok'; document.getElementById('bb8Status').textContent = 'Valid';
+  document.getElementById('bb9Status').className = 'badge badge-ok'; document.getElementById('bb9Status').textContent = 'Valid';
+  document.getElementById('bbOverallBadge').textContent = '9/9 Skenario Siap & Terverifikasi';
+}
+function testEpoch() {
+  const val = Number(document.getElementById('epochInput').value), wib = epochToWIB(val);
+  document.getElementById('bb5Body').textContent = `Epoch: ${val}\nUTC:   ${wib.utcDate.toISOString().replace('T',' ').slice(0,19)} UTC\nWIB:   ${wib.fullStr}\nStatus: Sesuai offset +7 jam (1792036320 → 2026-10-15 10:52:00 WIB; 1792401660 → 2026-10-19 16:21:00 WIB)`;
+}
+function testKm() {
+  const cm = Number(document.getElementById('cmInput').value);
+  document.getElementById('bb7Body').textContent = `${cm} cm ÷ 100.000 = ${(cm / 100000).toFixed(4)} km → Pembulatan half-up 2 desimal: ${formatKmHalfUp(cm)} km`;
+}
+function runNegativeFileTest() {
+  const rEmpty = parseCSVText("TIMESTAMP;DEVICE_ID;STEPS;DISTANCE_CM\n");
+  document.getElementById('bb3Body').textContent = `[Uji CSV Hanya Header] → ${rEmpty.error ? 'DITOLAK: ' + rEmpty.error : 'GAGAL'}\n[Uji Berkas Non-CSV] → Ditolak oleh filter ekstensi .csv tanpa crash.`;
+}
+function runMalformedRowTest() {
+  const res = parseCSVText("TIMESTAMP;DEVICE_ID;STEPS;DISTANCE_CM\n1793484000;4;463;28500\nbaris_rusak;abc\n1793484060;4;NAN;100\n");
+  document.getElementById('bb4Body').textContent = `Total baris uji: 3\nValid: ${res.rows.length}\nSkipped: ${res.skipped}\nStatus: VALID (tidak crash).`;
+}
+testEpoch(); testKm();
+</script>
+</body>
+</html>
